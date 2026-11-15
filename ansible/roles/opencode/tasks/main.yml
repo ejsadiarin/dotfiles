@@ -1,8 +1,43 @@
 ---
-- name: OpenCode | Install via curl
-  ansible.builtin.shell: "curl -fsSL https://opencode.ai/install | bash"
+- name: OpenCode | Install dependencies (Arch)
+  ansible.builtin.include_tasks: archlinux.yml
+  when: machine_os == 'archlinux'
+
+- name: OpenCode | Install dependencies (Debian/Ubuntu)
+  ansible.builtin.include_tasks: ubuntu.yml
+  when: machine_os == 'debian'
+
+- name: OpenCode | Install dependencies (RedHat)
+  ansible.builtin.include_tasks: redhat.yml
+  when: machine_os == 'redhat'
+
+# V1 and V2 share the `opencode` command and install path, so `creates` would
+# keep an existing V1 binary forever. Check the version instead: the V2
+# installer replaces a V1 binary in place.
+- name: OpenCode | Check installed version
+  ansible.builtin.command: "{{ ansible_facts['user_dir'] }}/.opencode/bin/opencode --version"
+  register: opencode_version
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# --no-modify-path: ~/.zshrc is a symlink into this repo, so the installer must
+# not append to it. The symlink below makes `opencode` available on PATH.
+- name: OpenCode | Install v2 via official installer
+  ansible.builtin.shell: >
+    set -o pipefail &&
+    curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
   args:
-    creates: "{{ ansible_facts['user_dir'] }}/.opencode/bin/opencode"
+    executable: /bin/bash
+  when: opencode_version.rc != 0 or opencode_version.stdout is not search('(^|\s)v?2\.')
+
+- name: OpenCode | Link opencode into /usr/local/bin
+  ansible.builtin.file:
+    src: "{{ ansible_facts['user_dir'] }}/.opencode/bin/opencode"
+    dest: /usr/local/bin/opencode
+    state: link
+    force: true
+  become: true
 
 - name: OpenCode | Ensure ~/.config/opencode directory exists
   ansible.builtin.file:

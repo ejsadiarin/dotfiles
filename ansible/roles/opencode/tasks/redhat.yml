@@ -1,0 +1,9 @@
+---
+- name: OpenCode | Install dependencies (RedHat)
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - curl
+      - tar
+    state: present
+  become: true

@@ -1,0 +1,9 @@
+---
+- name: OpenCode | Install dependencies (Arch)
+  community.general.pacman:
+    name:
+      - ca-certificates
+      - curl
+      - tar
+    state: present
+  become: true

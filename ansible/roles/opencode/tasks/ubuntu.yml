@@ -1,0 +1,10 @@
+---
+- name: OpenCode | Install dependencies (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - tar
+    state: present
+    update_cache: true
+  become: true
