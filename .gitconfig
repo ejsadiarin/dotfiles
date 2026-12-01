@@ -15,7 +15,10 @@
 	autoStash = True
 
 [pull]
-	rebase = True
+	rebase = merges
+
+[rerere]
+	enabled = true
 
 # DIFF AND MERGE
 [diff]
@@ -53,6 +56,15 @@
 [alias]
     undo = "reset HEAD~1 --mixed"
 	diffview = "!f() { nvim -c \\\"DiffviewOpen\\\" \\\"$@\\\"; }; f"
+    # pull parent repo, init new submodules, then put each submodule on its
+    # tracked branch (.gitmodules `branch`, default main) and fast-forward it
+    pullall = "!f() { \
+        git pull \"$@\" && \
+        git submodule update --init --recursive --rebase && \
+        git submodule foreach --recursive ' \
+            b=$(git config -f \"$toplevel/.gitmodules\" \"submodule.$name.branch\" || echo main); \
+            git switch \"$b\" && git fetch origin && git merge --ff-only \"origin/$b\"'; \
+    }; f"
 
 [init]
 	defaultBranch = main
