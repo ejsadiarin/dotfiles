@@ -227,6 +227,7 @@ setopt hist_find_no_dups       # When searching history don't display results al
 setopt complete_in_word        # Complete from both ends of a word.
 setopt appendhistory           # Append commands to history file rather than overwriting it
 setopt sharehistory            # Share history of commands across all sessions
+setopt interactivecomments
 
 ##############################
 #           Prompt           #
