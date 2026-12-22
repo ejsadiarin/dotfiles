@@ -73,5 +73,41 @@
   "voiceEnabled": true,
   "attribution": {
     "commit": ""
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/handoff/context-watch.sh check",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/handoff/context-watch.sh check",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/handoff/context-watch.sh session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
