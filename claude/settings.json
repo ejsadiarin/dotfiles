@@ -12,6 +12,10 @@
     "defaultMode": "auto"
   },
   "model": "opus",
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline-command.sh"
+  },
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true,
     "taste-skill@taste-skill": true,

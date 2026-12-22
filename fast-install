@@ -122,6 +122,7 @@ command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
 mkdir -p ~/.claude
 ln -sf ~/dotfiles/claude/settings.json ~/.claude/settings.json
 ln -sf ~/dotfiles/claude/keybindings.json ~/.claude/keybindings.json
+ln -sf ~/dotfiles/claude/statusline-command.sh ~/.claude/statusline-command.sh
 # skills, plugins, MCP servers (Playwright MCP needs node, installed above)
 ~/dotfiles/install-skills-mcp-claude
 echo "[INFO] run 'claude' then /login to authenticate"

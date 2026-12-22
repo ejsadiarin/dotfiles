@@ -1,6 +1,6 @@
 ---
 # Claude Code: native install + symlink user config from ~/dotfiles/claude
-# Only settings.json and keybindings.json are tracked; the rest of ~/.claude
+# Only settings.json, keybindings.json and the status line are tracked; the rest of ~/.claude
 # (credentials, history, sessions, caches) stays machine-local.
 
 - name: Claude Code | Install via native installer
@@ -14,7 +14,7 @@
     state: directory
     mode: "0755"
 
-- name: Claude Code | Link settings.json and keybindings.json
+- name: Claude Code | Link settings.json, keybindings.json and the status line
   ansible.builtin.file:
     src: "{{ ansible_facts['user_dir'] }}/dotfiles/claude/{{ item }}"
     dest: "{{ ansible_facts['user_dir'] }}/.claude/{{ item }}"
@@ -23,6 +23,7 @@
   loop:
     - settings.json
     - keybindings.json
+    - statusline-command.sh
 
 # Skills, plugins and MCP servers: see install-skills-mcp-claude (idempotent).
 # Playwright MCP needs Node on PATH (installed by js_ts_role).
