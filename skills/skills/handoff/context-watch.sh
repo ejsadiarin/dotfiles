@@ -4,7 +4,8 @@
 #   check         (Stop and PostToolUse hooks) at the threshold, ask for a handoff, once per session
 #   session-start (SessionStart hook) tell a new session about a waiting handoff
 #   path          print where the next handoff for this project goes
-# Threshold: HANDOFF_AT tokens, else 90 % of the context window.
+# Threshold: HANDOFF_AT tokens, else 80 % of the context window (800k of 1M).
+# One session only: write a token count to ~/.claude/state/context/<session id>.limit.
 set -uo pipefail
 state="$HOME/.claude/state/context"
 mkdir -p "$state"
@@ -27,10 +28,11 @@ case "${1:-}" in
     # Subagents share the session id but not its context.
     [ "$agent" = "-" ] && [ "$active" != "true" ] && [ -f "$state/$id" ] && [ ! -f "$state/$id.asked" ] || exit 0
     read -r used size < "$state/$id"
-    limit="${HANDOFF_AT:-$((size * 90 / 100))}"
+    limit="${HANDOFF_AT:-$((size * 80 / 100))}"
+    [ -f "$state/$id.limit" ] && read -r limit < "$state/$id.limit"
     [ "$limit" -gt 0 ] && [ "$used" -ge "$limit" ] || exit 0
     touch "$state/$id.asked"
-    note="Context is nearly full: $((used / 1000))k of $((size / 1000))k tokens. The user does not want to compact. Finish the step in hand, start nothing new, then run the handoff skill."
+    note="Context has reached the handoff point: $((used / 1000))k of $((size / 1000))k tokens. The user does not want to compact. Finish the step in hand, start nothing new, then run the handoff skill."
     if [ "$event" = "Stop" ]; then
       jq -n --arg r "$note" '{decision: "block", reason: $r}'
     else

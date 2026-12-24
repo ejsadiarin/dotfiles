@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a complete handoff so a fresh Claude Code session can continue this work without compacting. Use when the user types /handoff, asks for a handoff or a fresh session, or when the context-watch hook says the context is nearly full.
+description: Write a complete handoff so a fresh Claude Code session can continue this work without compacting. Use when the user types /handoff, asks for a handoff or a fresh session, or when the context-watch hook says the context has reached the handoff point (80 % full, 800k of 1M).
 argument-hint: "optional: what the next session should focus on"
 ---
 
