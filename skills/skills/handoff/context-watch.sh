@@ -2,9 +2,9 @@
 # Watches how full the context is and asks Claude to run the handoff skill before it runs out.
 #   record        (from the status line) remember this session's token count
 #   check         (Stop and PostToolUse hooks) at the threshold, ask for a handoff, once per session
-#   session-start (SessionStart hook) tell a new session about a waiting handoff
+#   session-start (SessionStart hook) share the notes with other computers, tell a new session about a waiting handoff
 #   path          print where the next handoff for this project goes
-# Threshold: HANDOFF_AT tokens, else 80 % of the context window (800k of 1M).
+# Threshold: HANDOFF_AT tokens, else 500k, or 80 % of a smaller context window.
 # One session only: write a token count to ~/.claude/state/context/<session id>.limit.
 set -uo pipefail
 state="$HOME/.claude/state/context"
@@ -28,7 +28,8 @@ case "${1:-}" in
     # Subagents share the session id but not its context.
     [ "$agent" = "-" ] && [ "$active" != "true" ] && [ -f "$state/$id" ] && [ ! -f "$state/$id.asked" ] || exit 0
     read -r used size < "$state/$id"
-    limit="${HANDOFF_AT:-$((size * 80 / 100))}"
+    limit=$((size * 80 / 100)); [ "$limit" -gt 500000 ] && limit=500000
+    limit="${HANDOFF_AT:-$limit}"
     [ -f "$state/$id.limit" ] && read -r limit < "$state/$id.limit"
     [ "$limit" -gt 0 ] && [ "$used" -ge "$limit" ] || exit 0
     touch "$state/$id.asked"
@@ -41,7 +42,13 @@ case "${1:-}" in
     ;;
   session-start)
     cwd=$(jq -r '.cwd // empty')
-    latest=$(ls -t "$(project_dir "${cwd:-$PWD}")"/*.md 2>/dev/null | head -1)
+    # A project with a notes repository beside it (<project>-notes/notes.sh) is brought in step first; silent unless it fails.
+    if common=$(git -C "${cwd:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -x "$(dirname "$common")-notes/notes.sh" ]; then
+      said=$(AURELITH_DIR="$(dirname "$common")" timeout 20 "$(dirname "$common")-notes/notes.sh" sync 2>&1 </dev/null) \
+        || printf 'The shared notes are not in step (%s). Say so, and run %s sync once before relying on them.\n' "$(printf '%s' "$said" | tail -1)" "$(dirname "$common")-notes/notes.sh"
+    fi
+    # By name, which is its date: file times mean nothing on another computer, and other notes lie beside the handoffs.
+    latest=$(ls "$(project_dir "${cwd:-$PWD}")"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
     [ -n "$latest" ] && [ ! -f "$latest.used" ] && [ -n "$(find "$latest" -mtime -7)" ] || exit 0
     printf 'A handoff from the previous session is waiting: %s (written %s). If the user says "continue" or refers to earlier work, read it in full before doing anything else, then run: touch "%s.used". If they ask for something unrelated, just mention that it exists.\n' \
       "$latest" "$(date -r "$latest" '+%Y-%m-%d %H:%M')" "$latest"

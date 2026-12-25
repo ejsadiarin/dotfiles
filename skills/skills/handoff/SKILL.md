@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a complete handoff so a fresh Claude Code session can continue this work without compacting. Use when the user types /handoff, asks for a handoff or a fresh session, or when the context-watch hook says the context has reached the handoff point (80 % full, 800k of 1M).
+description: Write a complete handoff so a fresh Claude Code session can continue this work without compacting. Use when the user types /handoff, asks for a handoff or a fresh session, or when the context-watch hook says the context has reached the handoff point (500k tokens).
 argument-hint: "optional: what the next session should focus on"
 ---
 
@@ -43,4 +43,4 @@ If arguments were given, put that focus in **Start here** and order **Left to do
 
 ## 4. Hand it over
 
-Read the file once as if you knew nothing, and fix what would leave you guessing. Then tell the user, in a few lines: the file path, and to type `/clear` (or open a new session in the same project) and say "continue". The new session is told where the handoff is. Paste the full text in chat only if they ask for it.
+Read the file once as if you knew nothing, and fix what would leave you guessing. If the project has a notes repository beside it (`<project>-notes/notes.sh`), run its `sync` once. Then tell the user, in a few lines: the file path, and to type `/clear` (or open a new session in the same project) and say "continue". The new session is told where the handoff is. Paste the full text in chat only if they ask for it.

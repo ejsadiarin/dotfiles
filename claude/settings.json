@@ -108,7 +108,7 @@
           {
             "type": "command",
             "command": "bash ~/.claude/skills/handoff/context-watch.sh session-start",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }
