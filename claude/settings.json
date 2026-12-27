@@ -14,7 +14,8 @@
   "model": "opus",
   "statusLine": {
     "type": "command",
-    "command": "bash ~/.claude/statusline-command.sh"
+    "command": "bash ~/.claude/statusline-command.sh",
+    "refreshInterval": 30
   },
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true,
