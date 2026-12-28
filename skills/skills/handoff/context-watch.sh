@@ -24,7 +24,9 @@ case "${1:-}" in
     find "$state" -type f -mtime +14 -delete 2>/dev/null
     ;;
   check)
-    IFS=$'\t' read -r id event agent active < <(jq -r '[.session_id // "-", .hook_event_name // "-", (.agent_id // "-"), (.stop_hook_active // false)] | @tsv')
+    IFS=$'\t' read -r id event agent active transcript < <(jq -r '[.session_id // "-", .hook_event_name // "-", (.agent_id // "-"), (.stop_hook_active // false), (.transcript_path // "-")] | @tsv')
+    # A finished handoff that was armed for it: this pane clears and continues by itself (auto-continue.sh).
+    [ "$event" = "Stop" ] && [ "$agent" = "-" ] && bash "$(dirname "${BASH_SOURCE[0]}")/auto-continue.sh" stopped "$id" "$transcript"
     # Subagents share the session id but not its context.
     [ "$agent" = "-" ] && [ "$active" != "true" ] && [ -f "$state/$id" ] && [ ! -f "$state/$id.asked" ] || exit 0
     read -r used size < "$state/$id"
@@ -41,12 +43,13 @@ case "${1:-}" in
     fi
     ;;
   session-start)
-    cwd=$(jq -r '.cwd // empty')
+    IFS=$'\t' read -r cwd source < <(jq -r '[.cwd // "", .source // ""] | @tsv')
     # A project with a notes repository beside it (<project>-notes/notes.sh) is brought in step first; silent unless it fails.
     if common=$(git -C "${cwd:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -x "$(dirname "$common")-notes/notes.sh" ]; then
       said=$(AURELITH_DIR="$(dirname "$common")" timeout 20 "$(dirname "$common")-notes/notes.sh" sync 2>&1 </dev/null) \
         || printf 'The shared notes are not in step (%s). Say so, and run %s sync once before relying on them.\n' "$(printf '%s' "$said" | tail -1)" "$(dirname "$common")-notes/notes.sh"
     fi
+    bash "$(dirname "${BASH_SOURCE[0]}")/auto-continue.sh" started "${source:-}"
     # By name, which is its date: file times mean nothing on another computer, and other notes lie beside the handoffs.
     latest=$(ls "$(project_dir "${cwd:-$PWD}")"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
     [ -n "$latest" ] && [ ! -f "$latest.used" ] && [ -n "$(find "$latest" -mtime -7)" ] || exit 0

@@ -43,4 +43,9 @@ If arguments were given, put that focus in **Start here** and order **Left to do
 
 ## 4. Hand it over
 
-Read the file once as if you knew nothing, and fix what would leave you guessing. If the project has a notes repository beside it (`<project>-notes/notes.sh`), run its `sync` once. Then tell the user, in a few lines: the file path, and to type `/clear` (or open a new session in the same project) and say "continue". The new session is told where the handoff is. Paste the full text in chat only if they ask for it.
+Read the file once as if you knew nothing, and fix what would leave you guessing. If the project has a notes repository beside it (`<project>-notes/notes.sh`), run its `sync` once. Then, as the very last command, run `bash ~/.claude/skills/handoff/auto-continue.sh arm`, unless the next step cannot start without an answer from the user, or they asked for the handoff only.
+
+- It says `armed`: tell the user, in a few lines, the file path, and that this window clears itself and continues in half a minute; any message before that calls it off.
+- It says `not armed`, or you skipped it: tell them the file path, why, and to type `/clear` (or open a new session in the same project) and say "continue".
+
+The new session is told where the handoff is. The user can switch this off and on: `auto-continue.sh off|on|status`. Paste the full text in chat only if they ask for it.
