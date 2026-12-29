@@ -5,12 +5,12 @@
 #   started <source> (SessionStart hook, through context-watch.sh) tell the countdown the new session is there
 #   on | off | status | cancel
 # It types nothing unless the pane shows an idle Claude with an empty input line, and any message in the
-# countdown calls it off. AUTO_CONTINUE_WAIT: seconds of countdown (30). AUTO_CONTINUE_MAX: times a day (8).
+# countdown calls it off. AUTO_CONTINUE_WAIT: seconds of countdown (30). AUTO_CONTINUE_MAX: times a day (0: no limit).
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state="$HOME/.claude/state/auto-continue"
 mkdir -p "$state"
-wait_s="${AUTO_CONTINUE_WAIT:-30}" max="${AUTO_CONTINUE_MAX:-8}"
+wait_s="${AUTO_CONTINUE_WAIT:-30}" max="${AUTO_CONTINUE_MAX:-0}"
 pane="${TMUX_PANE:-}"
 socket="${TMUX:-}"; socket="${socket%%,*}"
 key="$(basename "${socket:-none}")-${pane#%}" # pane numbers repeat between tmux servers
@@ -47,7 +47,7 @@ case "${1:-}" in
   arm)
     [ -n "$pane" ] || { echo "not armed: this session does not run in tmux; the user types /clear and continue"; exit 0; }
     [ ! -f "$state/off" ] || { echo "not armed: switched off by the user; they type /clear and continue"; exit 0; }
-    [ "$(cat "$count" 2>/dev/null || echo 0)" -lt "$max" ] || { echo "not armed: already $max times today; the user types /clear and continue"; exit 0; }
+    [ "$max" -eq 0 ] || [ "$(cat "$count" 2>/dev/null || echo 0)" -lt "$max" ] || { echo "not armed: already $max times today; the user types /clear and continue"; exit 0; }
     [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || { echo "not armed: no session id"; exit 0; }
     latest=$(ls "$(dirname "$(bash "$here/context-watch.sh" path)")"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
     fresh "${latest:-/none}" || { echo "not armed: no unused handoff from the last 30 minutes"; exit 0; }
@@ -94,7 +94,7 @@ case "${1:-}" in
   cancel) rm -f "$state/$key.armed"; echo "cancelled" ;;
   status)
     [ -f "$state/off" ] && echo "off" || echo "on"
-    echo "today: $(cat "$count" 2>/dev/null || echo 0) of $max"
+    echo "today: $(cat "$count" 2>/dev/null || echo 0)$([ "$max" -eq 0 ] || echo " of $max")"
     tail -5 "$state/log" 2>/dev/null
     ;;
   *) echo "usage: auto-continue.sh arm|cancel|on|off|status" >&2; exit 1 ;;
