@@ -12,7 +12,22 @@ The result is an `AGENTS.md` that any agent, and any person, can work from. Ever
 
 ## 1. Look
 
-`bash setup.sh look` prints what is there: remote, languages, rules files, docs, checks. Read the README, the manifests and any existing rules files. In a folder that is no Git repository yet, run `git init` first.
+`bash setup.sh look` prints what is there: remote, languages, rules files, issue tracker, docs, checks, and what the user wanted left alone. Read the README, the manifests and any existing rules files. In a folder that is no Git repository yet, offer `git init`.
+
+Then it is one of two cases:
+
+- **New**: no rules files, no workflow written down. Go to step 2.
+- **Existing**: anything of that is there. Go to "An existing setup" first. Running this skill again is always this case.
+
+### An existing setup
+
+The setup that is there was chosen by somebody, so it stays until the user says otherwise. **Change nothing before they have answered**, not even by adding a file. If nobody can answer, give them the proposal and stop.
+
+1. Run `bash setup.sh check` as well.
+2. If nothing is missing or wrong, say that the setup is complete, and stop. No edit, no commit.
+3. Otherwise show, in a few lines, what the project uses now, then a numbered list of proposals. For each: what would change in which file, why, and your suggestion. Typical ones: no issue tracker written down, a tool without its file, general rules in `CLAUDE.md` that other tools never see, a named file or command that is gone, two files that disagree.
+4. Ask which to do: **all, some of the numbers, or none**. Add the questions of step 2 that are still open. Keep the project's own names, places and habits: adapt to its issue tracker, docs folder and commit style instead of bringing yours.
+5. Do only what they chose. For each part they want left as it is, run `bash setup.sh skip <part>` (`issues`, `map`, `tools`, …) and don't propose it again, unless they ask. None, or no clear answer: stop without a change.
 
 ## 2. Ask, once
 
@@ -20,7 +35,7 @@ Ask only what looking and the user's request did not answer, in one message, eac
 
 1. **What is it**, in a sentence or two: for whom, and what matters most?
 2. **Which tools** will work on it? Suggest the one you run in, plus those whose files are there already.
-3. **Where do issues go?** GitHub Issues if the remote is GitHub, GitLab Issues if it is GitLab, else files in `.scratch/issues/`.
+3. **Where do issues go?** GitHub Issues if the remote is GitHub, GitLab Issues if it is GitLab, else files in `.scratch/issues/`. "No tracker" is a fine answer: then `bash setup.sh skip issues`, and leave the section out.
 
 If there is no remote and they want GitHub or GitLab, offer to create the repository, private unless they say otherwise. Wait for a yes: it is visible to others.
 
@@ -61,11 +76,11 @@ Leave out what every agent knows (write clean code, test your changes) and what 
 | Gemini CLI | `GEMINI.md`: `@./AGENTS.md`, then lines for Gemini only |
 | Codex, Cursor, OpenCode, Grok | none, they read `AGENTS.md`. Cursor and Grok have `.cursor/rules/` and `.grok/rules/` for rules of their own: only when there is one |
 
-It never overwrites a file with text of its own, and says so. Then move the general part into `AGENTS.md`, keep the rest below the import line, and show the user what moved.
+It never changes a file that exists, and says why. If the user agreed to it: move the general part into `AGENTS.md`, word for word, keep the rest below the import line, and show what moved. For a plain copy of `AGENTS.md`, add `--replace-copies`.
 
 ## 5. Check and finish
 
-`bash setup.sh check` finds named files and commands that don't exist, a missing import, and a module map that is out of date. Fix each `FIX` line; a `look` line may be right, such as a path in another repository. Commit only these files (`docs: set up rules for agents`), and tell the user in a few lines what was written and what you left out.
+`bash setup.sh check` finds named files and commands that don't exist, a missing import, and a module map that is out of date. Fix each `FIX` line; a `look` line may be right, such as a path in another repository. If something changed, commit only these files (`docs: set up rules for agents`), and tell the user in a few lines what was written and what you left out.
 
 ## Module map
 

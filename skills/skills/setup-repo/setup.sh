@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The mechanical part of the setup-repo skill. Run it inside the repository.
 #   look            what is there already
-#   tools <name>…   add the file each tool needs (claude, gemini); the others read AGENTS.md themselves
+#   tools <name>…   add the file each tool needs (claude, gemini); the others read AGENTS.md themselves. A file that
+#                   exists is never changed, except a plain copy of AGENTS.md with --replace-copies
+#   skip <part>     the user wants this part left alone (issues, map, tools, …): remembered in this clone's Git config
 #   check           named files and commands that don't exist, missing imports, an outdated module map. Exit 1 if any;
 #                   "look" and "note" lines are for judgment and don't count
 #   hint            (SessionStart hook, JSON on stdin) say once that a large repository has no module map
@@ -36,24 +38,38 @@ case "${1:-}" in
     [ -f package.json ] && echo "scripts: $(jq -r '.scripts // {} | keys | join(" ")' package.json 2>/dev/null)"
     echo "rules files: $(list AGENTS.md CLAUDE.md GEMINI.md .cursor/rules .cursorrules .grok/rules .github/copilot-instructions.md)"
     echo "docs: $(list README.md docs CONTEXT.md GLOSSARY.md docs/adr docs/agents $map .scratch)"
+    if [ -f AGENTS.md ]; then
+      for f in CLAUDE.md GEMINI.md; do [ ! -e "$f" ] || { imports "$f" && echo "$f: imports AGENTS.md" || echo "$f: does not import AGENTS.md"; }; done
+    fi
+    echo "issues: $(where=$(grep -liE '^#+ .*issues?( tracker)?[[:space:]]*$' AGENTS.md CLAUDE.md docs/agents/issue-tracker.md 2>/dev/null | tr '\n' ' '); echo "${where:-not written down}")"
+    echo "left alone by the user: $(git config --get-all setup-repo.skip | sort -u | tr '\n' ' ')"
     echo "checks: $(list .github/workflows .gitlab-ci.yml .githooks .husky .pre-commit-config.yaml)$(git config core.hooksPath)"
     ;;
   tools)
-    shift; bad=0
+    shift; bad=0 replace=0
+    for a in "$@"; do [ "$a" != --replace-copies ] || replace=1; done
     [ -f AGENTS.md ] || { echo "write AGENTS.md first"; exit 1; }
     for tool in "$@"; do
       case "$tool" in
         claude) file=CLAUDE.md line='@AGENTS.md' ;;
         gemini) file=GEMINI.md line='@./AGENTS.md' ;;
         codex | cursor | opencode | grok) echo "$tool: reads AGENTS.md, nothing to add"; continue ;;
+        --replace-copies) continue ;;
         *) echo "$tool: unknown. Look up which file it reads; add one only if that is not AGENTS.md"; bad=1; continue ;;
       esac
       if [ ! -e "$file" ] && [ ! -L "$file" ]; then printf '%s\n' "$line" > "$file"; echo "$tool: wrote $file"
       elif imports "$file"; then echo "$tool: $file imports AGENTS.md already"
+      elif cmp -s "$file" AGENTS.md && [ "$replace" = 0 ]; then
+        echo "$tool: $file is a copy of AGENTS.md. With the user's yes, 'tools $tool --replace-copies' makes it an import"; bad=1
       elif cmp -s "$file" AGENTS.md; then printf '%s\n' "$line" > "$file"; echo "$tool: $file was a copy of AGENTS.md, now imports it"
       else echo "$tool: $file has text of its own and is left alone. Move what is general into AGENTS.md, put '$line' on its first line"; bad=1; fi
     done
     exit "$bad"
+    ;;
+  skip)
+    [ -n "${2:-}" ] || { echo "skip what?"; exit 1; }
+    git config --get-all setup-repo.skip 2>/dev/null | grep -qx "$2" || git config --add setup-repo.skip "$2"
+    echo "left alone from now on: $2 (git config --unset-all setup-repo.skip forgets it)"
     ;;
   check)
     tracked=$(git ls-files | sed 's#^#/#')$'\n'; bad=0; fail() { echo "FIX  $*"; bad=1; }
@@ -83,12 +99,13 @@ case "${1:-}" in
     if [ -f "$map" ]; then
       while read -r p; do [ -e "$p" ] || fail "$map names $p, which does not exist"
       done < <(grep -oE '`[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+\.[a-z]+`' "$map" | tr -d '`' | sort -u)
-    elif [ "$n" -ge "$map_at" ]; then echo "note $n code files and no $map: suggest one to the user"; fi
+    elif [ "$n" -ge "$map_at" ] && ! git config --get-all setup-repo.skip | grep -qx map; then echo "note $n code files and no $map: suggest one to the user"; fi
     [ "$bad" = 0 ] && echo "all good"
     exit "$bad"
     ;;
   hint)
     [ -f AGENTS.md ] && [ ! -f "$map" ] || exit 0
+    ! git config --get-all setup-repo.skip | grep -qx map || exit 0
     state="${SETUP_REPO_STATE:-$HOME/.claude/state/setup-repo}"
     flag="$state/$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)" | tr -c 'A-Za-z0-9\n' '-')"
     [ ! -f "$flag" ] || exit 0
@@ -96,5 +113,5 @@ case "${1:-}" in
     mkdir -p "$state" && touch "$flag"
     echo "This repository has $n code files and no $map. At the end of your first answer, suggest one to the user in a single line (the setup-repo skill writes it). This is said only once."
     ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
