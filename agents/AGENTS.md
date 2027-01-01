@@ -18,6 +18,7 @@ What the user says, and then a project's own rules, win over these.
 - Commit each finished change by itself, after checking that it works: `type(area): what it does`, in the present tense, first line under 72 characters, no emojis.
 - Don't push unless the user or the project's rules say so.
 - Never `git stash`: all worktrees share one stash, so another agent can take or lose your work. Commit as `wip: ...` on your own branch instead.
+- Never throw away uncommitted work wholesale (`git reset --hard`, `git clean -f`, `git checkout .`, `git restore .`): it may be the user's or another session's. Commit it as `wip: ...` first, or restore only the files you changed, by name.
 - Never force push, `--force-with-lease` included. If a push is rejected, fetch and merge, or ask the user.
 
 ## Subagents
