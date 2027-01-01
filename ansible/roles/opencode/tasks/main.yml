@@ -100,3 +100,8 @@
   ansible.builtin.command: "{{ ansible_facts['user_dir'] }}/dotfiles/install-skills-opencode"
   register: opencode_skills
   changed_when: "'cloning' in opencode_skills.stderr"
+
+# agents/AGENTS.md is the one source of the global rules for all tools.
+- name: OpenCode | Link shared agent rules and own skills (OpenCode, Codex, Gemini)
+  ansible.builtin.command: "{{ ansible_facts['user_dir'] }}/dotfiles/link-agent-rules"
+  changed_when: false

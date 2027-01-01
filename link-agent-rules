@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Links the shared rules for agents (agents/AGENTS.md, the one source) to where each tool looks for them, and this
+# repo's own skills to ~/.agents/skills, which Codex, OpenCode and others read. Safe to run again; real files are kept.
+# Claude Code imports the same file through claude/CLAUDE.md; its skills come from install-skills-mcp-claude.
+set -euo pipefail
+DOTFILES="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+SKILLS_NAME="agent-rules"
+# shellcheck source=scripts/lib/skills.sh
+source "$DOTFILES/scripts/lib/skills.sh"
+
+rules="$DOTFILES/agents/AGENTS.md"
+for dest in "$HOME/.config/opencode/AGENTS.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
+  mkdir -p "$(dirname "$dest")"
+  if [[ -e "$dest" && ! -L "$dest" ]]; then
+    warn "$dest is a real file; move what you need into $rules, delete it and run this again"
+  else
+    ln -sfn "$rules" "$dest"
+  fi
+done
+for dir in "$DOTFILES"/skills/skills/*/; do
+  link_skill "${dir%/}" "$HOME/.agents/skills" "$(basename "$dir")"
+done
+log "done"
