@@ -4,6 +4,7 @@
 #   stopped <id> <transcript>   (Stop hook, through context-watch.sh) that turn is over: start the countdown
 #   started <source> (SessionStart hook, through context-watch.sh) tell the countdown the new session is there
 #   on | off | status | cancel
+# Never with a usage limit nearly reached (context-watch.sh limited): then the user starts again after the reset.
 # It types nothing unless the pane shows an idle Claude with an empty input line, and any message in the
 # countdown calls it off. AUTO_CONTINUE_WAIT: seconds of countdown (30). AUTO_CONTINUE_MAX: times a day (0: no limit).
 set -uo pipefail
@@ -48,6 +49,7 @@ case "${1:-}" in
     [ -n "$pane" ] || { echo "not armed: this session does not run in tmux; the user types /clear and continue"; exit 0; }
     [ ! -f "$state/off" ] || { echo "not armed: switched off by the user; they type /clear and continue"; exit 0; }
     [ "$max" -eq 0 ] || [ "$(cat "$count" 2>/dev/null || echo 0)" -lt "$max" ] || { echo "not armed: already $max times today; the user types /clear and continue"; exit 0; }
+    if said=$(bash "$here/context-watch.sh" limited); then echo "not armed: usage limit ($said); the user types /clear and continue after the reset"; log "not armed: $said"; exit 0; fi
     [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || { echo "not armed: no session id"; exit 0; }
     latest=$(ls "$(dirname "$(bash "$here/context-watch.sh" path)")"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
     fresh "${latest:-/none}" || { echo "not armed: no unused handoff from the last 30 minutes"; exit 0; }
@@ -60,13 +62,13 @@ case "${1:-}" in
     IFS=$'\t' read -r id handoff < "$state/$key.armed"
     [ "$id" = "${2:-}" ] || exit 0
     rm -f "$state/$key.armed"
-    setsid -f bash "$here/auto-continue.sh" run "$handoff" "${3:-}" </dev/null >/dev/null 2>&1
+    setsid -f bash "$here/auto-continue.sh" run "$handoff" "${3:-}" "$id" </dev/null >/dev/null 2>&1
     ;;
   started)
     [ -n "$pane" ] && printf '%s\n' "${2:-}" > "$state/$key.started"
     ;;
   run)
-    handoff=$2 transcript=$3
+    handoff=$2 transcript=$3 id=${4:-last-usage}
     sleep 2 # the turn's last lines are still being written
     before=$(messages "$transcript")
     tmux display-message -d "$((wait_s * 1000))" -t "$pane" "Handoff done: /clear and continue in ${wait_s}s. Type anything to stop it." 2>/dev/null
@@ -77,6 +79,7 @@ case "${1:-}" in
       t=$(typed) && [ -n "$t" ] && stop "somebody is typing"
     done
     fresh "$handoff" || stop "the handoff is used or old"
+    said=$(bash "$here/context-watch.sh" limited "$id") && stop "usage limit: $said"
     rm -f "$state/$key.started"
     say /clear || stop "the prompt is not free"
     for ((i = 0; i < 60; i++)); do [ -f "$state/$key.started" ] && break; sleep 1; done
