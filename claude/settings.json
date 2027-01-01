@@ -24,7 +24,8 @@
     "allow": [
       "$defaults",
       "In ~/personal/aurelith, merging a finished, checked branch into the local main with git merge is allowed. This is the owner's normal release routine.",
-      "In ~/personal/aurelith, running scripts/deploy-release.sh (--yes, --dry-run, status, rollback) from the main checkout is allowed, including its push of main to GitHub and its deploy to the homelab. Force-pushes and any other deploy are not covered."
+      "In ~/personal/aurelith, running scripts/deploy-release.sh (--yes, --dry-run, status, rollback) from the main checkout is allowed, including its push of main to GitHub and its deploy to the homelab. Force-pushes and any other deploy are not covered.",
+      "In ~/personal/coregateway, running scripts/deploy.sh (a reason and repository names, or --check) is allowed, including its push of image tags to core-infra's main and the rollout that follows. This is the owner's normal deploy routine. Its --migrated option is covered only when the user has said in the conversation that they ran the migrations. Force-pushes, running migrations and any other deploy are not covered."
     ]
   },
   "hooks": {

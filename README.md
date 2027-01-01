@@ -35,7 +35,7 @@ chmod +x fast-install
 
 - `install-skills-opencode` - third-party skills for OpenCode (Codex, Cursor, ...) into `~/.agents/skills`; OpenCode MCP servers live in `config/opencode/opencode.jsonc`
 - `install-skills-mcp-claude` - Claude Code skills (third-party + `skills/skills/`) into `~/.claude/skills`, the `mattpocock-skills` plugin, and MCP servers (see [`claude/README.md`](./claude/README.md))
-- `link-agent-rules` - links the one global rules file, `agents/AGENTS.md`, to Codex and Gemini (OpenCode keeps a longer one in `config/opencode/`, Claude Code imports it in `claude/CLAUDE.md`), and `skills/skills/` into `~/.agents/skills`
+- `link-agent-rules` - links the one global rules file, `agents/AGENTS.md`, to OpenCode, Codex and Gemini (Claude Code imports it in `claude/CLAUDE.md`), and `skills/skills/` into `~/.agents/skills`
 
 All are idempotent and called by `fast-install` and the Ansible `opencode`/`claude` roles (see [`skills/README.md`](./skills/README.md)).
 
