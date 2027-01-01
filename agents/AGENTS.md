@@ -9,7 +9,9 @@ What the user says, and then a project's own rules, win over these.
 
 ## Working
 
-- Change only what the task needs. Mention unrelated problems you notice instead of fixing them.
+- Finish the task first, and keep its change to what it needs.
+- A small unrelated problem you notice on the way: fix it, check it, commit it separately, and mention it in a line.
+- Only report it, with your suggestion, when the fix is risky: it touches many files or core logic, changes how something behaves on purpose, deletes data, or is in files another session is working on.
 
 ## Git
 
