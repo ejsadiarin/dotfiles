@@ -37,7 +37,13 @@ chmod +x fast-install
 - `install-skills-mcp-claude` - Claude Code skills (third-party + `skills/skills/`) into `~/.claude/skills`, the `mattpocock-skills` plugin, and MCP servers (see [`claude/README.md`](./claude/README.md))
 - `link-agent-rules` - links the one global rules file, `agents/AGENTS.md`, to OpenCode, Codex and Gemini (Claude Code imports it in `claude/CLAUDE.md`), and `skills/skills/` into `~/.agents/skills`
 
-All are idempotent and called by `fast-install` and the Ansible `opencode`/`claude` roles (see [`skills/README.md`](./skills/README.md)).
+The agent workflow, all tested by the `test` file beside each:
+
+- `skills/skills/handoff/` - skill and scripts: watches context and usage limits, writes handoffs, continues after a reset
+- `skills/skills/setup-repo/` - skill and script: sets up a repository for agents; `setup.sh check` finds outdated rules files
+- `agents/hooks/git-guard.py` - refuses `git stash`, force pushes and throwing away uncommitted work
+
+The install scripts are idempotent and called by `fast-install` and the Ansible `opencode`/`claude` roles (see [`skills/README.md`](./skills/README.md)).
 
 ```bash
 ./install-skills-opencode
