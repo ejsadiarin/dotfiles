@@ -3,15 +3,23 @@
 # handoff skill before either runs out.
 #   record        (from the status line) remember this session's tokens and limits; JSON on stdin, see below
 #   check         (Stop and PostToolUse hooks) at a threshold, ask for a handoff: once per session for the context,
-#                 once per window for a usage limit. Subagents are asked to commit and stop at a usage limit.
-#   limited [id]  say which usage limit is reached (exit 0), or nothing (exit 1); auto-continue.sh never goes on then
+#                 once per window for a usage limit. Subagents are asked to commit and stop, earlier than the session.
+#                 At a usage limit a script first writes a bare handoff (bare-handoff.sh), which costs no usage.
+#   spawn         (PreToolUse hook on Agent and Workflow) refuse new subagents close to a usage limit
+#   cut-off       (StopFailure hook) a usage limit ended the turn: bring the bare handoff up to date, continue after the reset
+#   limited [id]  say which usage limit is reached (exit 0), or nothing (exit 1); auto-continue.sh waits for its reset
+#   reset [id] [error text]  when all reached limits are over, in epoch seconds; the text may name one not recorded yet
+#   own [id]      print the handoff to continue from: a real one of the last half hour, else this session's bare one
 #   session-start (SessionStart hook) share the notes with other computers, tell a new session about a waiting handoff
 #   path          print where the next handoff for this project goes
 #   status [id]   what is known, for people and for tools without hooks
 # Context threshold: HANDOFF_AT tokens, else 500k, or 80 % of a smaller context window.
 # One session only: write a token count to ~/.claude/state/context/<session id>.limit.
-# Usage threshold: HANDOFF_USAGE_AT percent (98; 0 switches it off). Only limits the plan reports count: without a
-# 5-hour limit the weekly one stands alone, without any (pay by use) none does.
+# Usage threshold: 95 % of the 5-hour limit, which can go by several points a minute, and 98 % of any other. Without a
+# 5-hour limit the weekly one takes its place, with all three of its thresholds; without any (pay by use) none counts.
+# HANDOFF_USAGE_AT: one percentage for all of them instead; 0 switches it off, and the two below with it.
+# For the 5-hour limit (or the weekly one in its place): HANDOFF_NO_SUBAGENTS_AT (85) no new subagents, HANDOFF_SUBAGENTS_STOP_AT (90) running
+# ones stop. Other limits use the threshold above for both, since they can stay that high for days.
 #
 # `record` reads Claude Code's status line JSON, or this from any other tool; every part may be missing:
 #   {"session_id": "…", "context": {"used": 123000, "size": 1000000},
@@ -21,7 +29,7 @@ set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 state="${HANDOFF_STATE:-$HOME/.claude/state/context}"
 mkdir -p "$state"
-usage_at="${HANDOFF_USAGE_AT:-98}"
+usage_at="${HANDOFF_USAGE_AT:-}" # empty: 95 for the 5-hour limit, 98 for the others
 tab=$'\t'
 
 project_dir() { # one folder per repo, shared by its worktrees
@@ -31,9 +39,10 @@ project_dir() { # one folder per repo, shared by its worktrees
 }
 
 # Limits at or over the threshold whose window is still running, a line each: name, percent, reset (0: unknown).
-over() {
+over() { # file, threshold for the leading limit if it is another
   [ -f "$1" ] && [ "$usage_at" != 0 ] || return 0
-  awk -F'\t' -v at="$usage_at" -v now="$(date +%s)" '$2 + 0 >= at + 0 && ($3 == 0 || $3 > now)' "$1"
+  local lead=weekly; grep -q '^5-hour' "$1" && lead=5-hour
+  awk -F'\t' -v lead="$lead" -v at="$usage_at" -v five="${2:-}" -v now="$(date +%s)" '$2 + 0 >= ($1 == lead && five != "" ? five : at != "" ? at : $1 == lead ? 95 : 98) + 0 && ($3 == 0 || $3 > now)' "$1"
 }
 when() { if [ "$1" -gt 0 ]; then date -d "@$1" '+%a %H:%M' 2>/dev/null || date -r "$1" '+%a %H:%M'; else echo "an unknown time"; fi; }
 told() { while IFS="$tab" read -r name pct reset; do printf '%s limit at %s %%, resets %s; ' "$name" "$pct" "$(when "$reset")"; done; }
@@ -47,6 +56,20 @@ ask() { # event, text
     jq -n --arg r "$2" --arg e "$1" '{hookSpecificOutput: {hookEventName: $e, additionalContext: $r}}'
   fi
 }
+
+# Beside the real handoffs, by session; "-bare" sorts before one of the same minute. A session refreshes its own for an hour,
+# so that a real handoff written in between stays the latest.
+bare() { # session, transcript, folder, why
+  local f=""
+  [ -f "$state/$1.bare" ] && read -r f < "$state/$1.bare"
+  if [ -z "$f" ] || [ -f "$f.used" ] || [ -z "$(find "$f" -mmin -60 2>/dev/null)" ]; then
+    f="$(project_dir "$3")/$(date '+%Y-%m-%d-%H%M')-bare-${1:0:8}.md"
+    mkdir -p "$(dirname "$f")"; printf '%s\n' "$f" > "$state/$1.bare"
+  fi
+  bash "$here/bare-handoff.sh" "$f" "$2" "$3" "$4" 2>/dev/null
+}
+# By name, which is its date: file times mean nothing on another computer, and other notes lie beside the handoffs.
+latest() { ls "$(project_dir "$1")"/20??-??-??-????{,-bare-*}.md 2>/dev/null | LC_ALL=C sort | tail -1; }
 
 case "${1:-}" in
   record)
@@ -67,26 +90,27 @@ case "${1:-}" in
     find "$state" -type f -mtime +14 -delete 2>/dev/null
     ;;
   check)
-    IFS="$tab" read -r id event agent active transcript < <(jq -r '[.session_id // "-", .hook_event_name // "-", (.agent_id // "-"), (.stop_hook_active // false), (.transcript_path // "-")] | @tsv')
+    IFS="$tab" read -r id event agent active transcript cwd < <(jq -r '[.session_id // "-", .hook_event_name // "-", (.agent_id // "-"), (.stop_hook_active // false), (.transcript_path // "-"), (.cwd // "-")] | @tsv')
     # A finished handoff that was armed for it: this pane clears and continues by itself (auto-continue.sh).
     [ "$event" = "Stop" ] && [ "$agent" = "-" ] && bash "$here/auto-continue.sh" stopped "$id" "$transcript"
     [ "$active" != "true" ] || exit 0
 
     # The plan's limits come first: nothing can go on after them, and nobody can write a handoff then.
-    new="" base="$state/$id"
-    [ "$agent" = "-" ] || base="$state/$id.$agent"
+    new="" base="$state/$id" five=""
+    [ "$agent" = "-" ] || { base="$state/$id.$agent"; five="${HANDOFF_SUBAGENTS_STOP_AT:-90}"; }
     while IFS="$tab" read -r name pct reset; do
       [ -n "$name" ] || continue
       f=$(flag "$base" "$name" "$reset")
       [ -f "$f" ] || { touch "$f"; new+="$name$tab$pct$tab$reset"$'\n'; }
-    done < <(over "$state/$id.usage")
+    done < <(over "$state/$id.usage" "$five")
     if [ -n "$new" ]; then
       what=$(printf '%s' "$new" | told)
+      [ ! -f "$transcript" ] || bare "$id" "$transcript" "$cwd" "${what%; }"
       if [ "$agent" != "-" ]; then
         ask "$event" "Usage limit nearly reached: ${what%; }. Stop here: start nothing new, commit your work as a wip on your own branch, stop the processes you started, and end with a short report: what is done, what is not, the next step."
       else
         touch "$state/$id.asked" # one handoff is enough
-        ask "$event" "Usage limit nearly reached: ${what%; }. Little usage is left, so be brief. Start nothing new, have subagents commit and stop, then run the handoff skill for the reason \"usage limit\". Do not continue automatically afterwards: the user starts again after the reset."
+        ask "$event" "Usage limit nearly reached: ${what%; }. Little usage is left, so be brief. A script has saved a bare handoff (git state, subagents, last messages); yours adds what only you know. Start nothing new, have subagents commit and stop, then run the handoff skill for the reason \"usage limit\". Its last step arms the automatic continue, which waits for the reset."
       fi
       exit 0
     fi
@@ -101,6 +125,20 @@ case "${1:-}" in
     touch "$state/$id.asked"
     ask "$event" "Context has reached the handoff point: $((used / 1000))k of $((size / 1000))k tokens. The user does not want to compact. Finish the step in hand, start nothing new, then run the handoff skill for the reason \"context\"."
     ;;
+  spawn)
+    IFS="$tab" read -r id < <(jq -r '.session_id // "-"')
+    file="$state/$id.usage"; [ -f "$file" ] || file="$state/last-usage"
+    said=$(over "$file" "${HANDOFF_NO_SUBAGENTS_AT:-85}" | told)
+    [ -n "$said" ] || exit 0
+    jq -n --arg r "No new subagents this close to a usage limit: ${said%; }. Do the work yourself in small steps, or leave it until the reset and say so. The threshold is HANDOFF_NO_SUBAGENTS_AT in ~/.claude/settings.json; only the user changes it." \
+      '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
+    ;;
+  cut-off)
+    IFS="$tab" read -r id transcript cwd said < <(jq -r '[.session_id // "-", (.transcript_path // "-"), (.cwd // "-"), ((.last_assistant_message // "-") | .[0:300] | gsub("\\s"; " "))] | @tsv')
+    [ "$usage_at" != 0 ] && [ -f "$transcript" ] || exit 0
+    bare "$id" "$transcript" "$cwd" "a usage limit ended the turn"
+    bash "$here/auto-continue.sh" cut-off "$id" "$transcript" "$(cat "$state/$id.bare" 2>/dev/null)" "$(bash "$0" reset "$id" "$said")"
+    ;;
   limited)
     file="$state/${2:-${CLAUDE_CODE_SESSION_ID:-last-usage}}"
     [ "$file" = "$state/last-usage" ] || file+=".usage"
@@ -108,6 +146,15 @@ case "${1:-}" in
     said=$(over "$file" | told)
     [ -n "$said" ] || exit 1
     printf '%s\n' "${said%; }"
+    ;;
+  reset)
+    file="$state/${2:-none}.usage"; [ -f "$file" ] || file="$state/last-usage"
+    { over "$file"; [ ! -f "$file" ] || awk -F'\t' -v now="$(date +%s)" -v said="${3:-}" '$3 > now && said ~ /hit your/ && (($1 == "5-hour" && said ~ /5-hour|session/) || ($1 == "weekly" && said ~ /weekly/))' "$file"; } \
+      | awk -F'\t' '$3 > max { max = $3 } END { if (max) print max }'
+    ;;
+  own)
+    f=$(ls "$(project_dir)"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
+    if [ -n "$f" ] && [ ! -f "$f.used" ] && [ -n "$(find "$f" -mmin -30)" ]; then echo "$f"; else cat "$state/${2:-none}.bare" 2>/dev/null; fi
     ;;
   session-start)
     IFS="$tab" read -r cwd source id < <(jq -r '[.cwd // "", .source // "", .session_id // ""] | @tsv')
@@ -122,8 +169,8 @@ case "${1:-}" in
       [ -n "$name" ] && [ -n "$id" ] && touch "$(flag "$state/$id" "$name" "$reset")"
     done < <(over "$state/last-usage")
     if said=$(bash "$0" limited last-usage); then printf 'Usage is nearly gone (%s). Do only small things the user asks for, and say so.\n' "$said"; fi
-    # By name, which is its date: file times mean nothing on another computer, and other notes lie beside the handoffs.
-    latest=$(ls "$(project_dir "${cwd:-$PWD}")"/20??-??-??-????.md 2>/dev/null | sort | tail -1)
+    # The one this pane was cleared for, if any: another session of the project may have written a later one.
+    latest=$(bash "$here/auto-continue.sh" next "${source:-}"); [ -f "$latest" ] || latest=$(latest "${cwd:-$PWD}")
     [ -n "$latest" ] && [ ! -f "$latest.used" ] && [ -n "$(find "$latest" -mtime -7)" ] || exit 0
     printf 'A handoff from the previous session is waiting: %s (written %s). If the user says "continue" or refers to earlier work, read it in full before doing anything else, then run: touch "%s.used". If they ask for something unrelated, just mention that it exists.\n' \
       "$latest" "$(date -r "$latest" '+%Y-%m-%d %H:%M')" "$latest"
@@ -138,8 +185,9 @@ case "${1:-}" in
     [ -n "$id" ] && [ -f "$state/$id" ] && { read -r used size < "$state/$id"; echo "context: $((used / 1000))k of $((size / 1000))k tokens"; } || echo "context: unknown"
     file="$state/$id.usage"; [ -n "$id" ] && [ -f "$file" ] || file="$state/last-usage"
     if [ -s "$file" ]; then while IFS="$tab" read -r name pct reset; do echo "$name limit: $pct %, resets $(when "$reset")"; done < "$file"; else echo "usage limits: none known"; fi
-    echo "handoff at: $usage_at % of a usage limit"
+    if [ -n "$usage_at" ]; then echo "handoff at: $usage_at % of a usage limit"; else echo "handoff at: 95 % of the 5-hour limit, 98 % of any other"; fi
+    echo "5-hour limit, or the weekly one without it: no new subagents from ${HANDOFF_NO_SUBAGENTS_AT:-85} %, running ones stop at ${HANDOFF_SUBAGENTS_STOP_AT:-90} %; at once: ${CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS:-no limit set}"
     ;;
-  *) echo "usage: context-watch.sh record|check|limited|session-start|path|status" >&2; exit 1 ;;
+  *) echo "usage: context-watch.sh record|check|spawn|cut-off|limited|reset|own|session-start|path|status" >&2; exit 1 ;;
 esac
 exit 0

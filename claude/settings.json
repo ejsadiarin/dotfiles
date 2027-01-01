@@ -2,6 +2,12 @@
   "attribution": {
     "commit": ""
   },
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3",
+    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "3",
+    "HANDOFF_NO_SUBAGENTS_AT": "85",
+    "HANDOFF_SUBAGENTS_STOP_AT": "90"
+  },
   "permissions": {
     "allow": [
       "Bash(git add:*)",
@@ -40,6 +46,40 @@
             "type": "command",
             "command": "bash ~/.claude/skills/handoff/context-watch.sh check",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/dotfiles/agents/hooks/git-guard.py",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Workflow",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/handoff/context-watch.sh spawn",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "rate_limit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/skills/handoff/context-watch.sh cut-off",
+            "timeout": 30
           }
         ]
       }
@@ -125,7 +165,7 @@
   "theme": "auto",
   "autoCompactEnabled": false,
   "idleCompaction": false,
-  "autoContinueAtUsageLimit": true,
+  "autoContinueAtUsageLimit": false,
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
