@@ -81,8 +81,8 @@ if [[ -d "$HOME/.cargo/bin" ]]; then
     export PATH="$PATH:$HOME/.cargo/bin"
 fi
 
-# nvm (lazy-load)
-if [[ -d "$HOME/.nvm" || -d "$XDG_CONFIG_HOME/nvm" ]]; then
+# nvm (lazy-load); only when it has a version installed, else its wrappers hide the system's node, npm and npx
+if [[ -n $(ls "${XDG_CONFIG_HOME:-$HOME/.config}/nvm/versions/node" "$HOME/.nvm/versions/node" 2>/dev/null) ]] && [[ -d "$HOME/.nvm" || -d "$XDG_CONFIG_HOME/nvm" ]]; then
     export NVM_DIR="$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.nvm" || printf %s "${XDG_CONFIG_HOME}/nvm")"
     _lazy_load_nvm() {
         unset -f nvm node npm npx corepack 2>/dev/null
