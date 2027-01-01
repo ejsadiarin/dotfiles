@@ -101,7 +101,7 @@
   register: opencode_skills
   changed_when: "'cloning' in opencode_skills.stderr"
 
-# agents/AGENTS.md is the one source of the global rules for all tools.
-- name: OpenCode | Link shared agent rules and own skills (OpenCode, Codex, Gemini)
+# agents/AGENTS.md is the source of the global rules for Claude Code, Codex and Gemini.
+- name: OpenCode | Link shared agent rules and own skills (Codex, Gemini)
   ansible.builtin.command: "{{ ansible_facts['user_dir'] }}/dotfiles/link-agent-rules"
   changed_when: false

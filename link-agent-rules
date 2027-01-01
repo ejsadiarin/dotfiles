@@ -9,7 +9,8 @@ SKILLS_NAME="agent-rules"
 source "$DOTFILES/scripts/lib/skills.sh"
 
 rules="$DOTFILES/agents/AGENTS.md"
-for dest in "$HOME/.config/opencode/AGENTS.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
+# OpenCode has a longer file of its own, config/opencode/AGENTS.md, linked by its role.
+for dest in "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
   mkdir -p "$(dirname "$dest")"
   if [[ -e "$dest" && ! -L "$dest" ]]; then
     warn "$dest is a real file; move what you need into $rules, delete it and run this again"
