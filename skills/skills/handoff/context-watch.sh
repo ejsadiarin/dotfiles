@@ -69,7 +69,14 @@ bare() { # session, transcript, folder, why
   bash "$here/bare-handoff.sh" "$f" "$2" "$3" "$4" 2>/dev/null
 }
 # By name, which is its date: file times mean nothing on another computer, and other notes lie beside the handoffs.
-latest() { ls "$(project_dir "$1")"/20??-??-??-????{,-bare-*}.md 2>/dev/null | LC_ALL=C sort | tail -1; }
+# A real one counts over a bare one that came up to half an hour after it: both are about the same stop, and the agent
+# may have got its file name before the limit was reached.
+latest() {
+  ls "$(project_dir "$1")"/20??-??-??-????{,-bare-*}.md 2>/dev/null | LC_ALL=C sort | awk '
+    { n = $0; sub(/.*\//, "", n); at = ((substr(n, 1, 4) * 372 + substr(n, 6, 2) * 31 + substr(n, 9, 2)) * 24 + substr(n, 12, 2)) * 60 + substr(n, 14, 2)
+      last = $0; lastat = at; if (n !~ /-bare-/) { real = $0; realat = at } }
+    END { if (last) print (real && lastat - realat <= 30 ? real : last) }'
+}
 
 case "${1:-}" in
   record)

@@ -73,6 +73,10 @@ is "… in the same file" "$(ls "$HOME"/.claude/handoffs/*repo/ | wc -l | tr -d 
 new() { jq -n --arg c "$repo" '{cwd: $c, source: "startup", session_id: "v"}' | w session-start; }
 is "the next session is told of it" "$(new)" "$b"
 echo full > "${b%-bare-u.md}.md"; is "… but a real one of the same minute wins" "$(new)" "${b%-bare-u.md}.md"
+d=$(dirname "$b"); rm -f "$d"/*; touch "$d/2027-01-02-0653.md" "$d/2027-01-02-0654-bare-u.md"
+is "… and one from just before the bare one" "$(new)" "2027-01-02-0653.md"; touch "$d/2027-01-02-0653.md.used"
+is "… when that is used, the bare one is not offered" "$(new | grep -c handoff)" "0"
+touch "$d/2027-01-02-0730-bare-u.md"; is "… but a later stop is its own" "$(new)" "0730-bare-u.md"; rm -f "$d"/*
 
 # The automatic continue.
 touch "$(w path)"
