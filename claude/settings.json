@@ -1,12 +1,12 @@
 {
-  "attribution": {
-    "commit": ""
-  },
   "env": {
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3",
     "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "3",
     "HANDOFF_NO_SUBAGENTS_AT": "85",
     "HANDOFF_SUBAGENTS_STOP_AT": "90"
+  },
+  "attribution": {
+    "commit": ""
   },
   "permissions": {
     "allow": [
@@ -142,14 +142,15 @@
   "effortLevel": "medium",
   "modelSettings": {
     "claude-opus-5-6": {
+      "effortLevel": "medium",
       "autoCompactWindow": 1000000
     },
     "claude-sonnet-5-6": {
       "autoCompactWindow": 1000000
     },
     "claude-fable-5-2": {
-      "autoCompactWindow": 1000000,
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
     }
   },
   "pluginConfigs": {
@@ -175,5 +176,6 @@
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true
+  "voiceEnabled": true,
+  "model": "opus"
 }
