@@ -23,6 +23,6 @@ What the user says, and then a project's own rules, win over these.
 
 ## Subagents
 
-- "Use subagents as needed" means 1 or 2 at a time. Never more than 3: each one reads its whole context again with every request, and that burns the usage limit.
-- Chosen on 2027-01-02 for a laptop with 16 GB of memory and the plan of that time. On a clearly bigger machine or plan, tell the user that it can be raised; don't raise it yourself.
+- "Use subagents as needed" means 2 or 3 at a time, when the work splits into separate parts. Never more than 3: each one reads its whole context again with every request, and the laptop has to hold what they start.
+- Chosen on 2027-01-02 for a laptop with 16 GB of memory and the Claude Max plan. On a clearly bigger machine, or after a change of plan, tell the user that it can be changed; don't change it yourself.
 - Start no new ones when a usage limit is nearly reached.
