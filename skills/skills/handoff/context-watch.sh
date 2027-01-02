@@ -35,6 +35,8 @@ tab=$'\t'
 project_dir() { # one folder per repo, shared by its worktrees
   local dir="${1:-$PWD}" common
   common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && dir=$(dirname "$common")
+  # The notes repository beside a project (<project>-notes) belongs to it: the handoff's last step runs its sync there.
+  [ "${dir%-notes}" = "$dir" ] || [ ! -e "${dir%-notes}/.git" ] || dir="${dir%-notes}"
   printf '%s/.claude/handoffs/%s' "$HOME" "$(printf '%s' "$dir" | tr -c 'A-Za-z0-9\n' '-')"
 }
 

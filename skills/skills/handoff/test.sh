@@ -89,6 +89,11 @@ claude z 1000 70 20; is "a limit that only the error names" "$(w reset z "You've
 is "an ordinary rate limit is none" "$(w reset z "API Error: Rate limit reached")" ""
 is "… but it does once the window is over" "$(arm e)" "armed: 30s"
 
+# The last step of a handoff runs the notes' sync, and may still stand there when it arms.
+git init -q "$HOME/game"; git init -q "$HOME/game-notes"; git init -q "$HOME/lone-notes"
+is "the notes beside a project count as the project" "$(cd "$HOME/game-notes" && w path)" "-game/20"
+is "… notes of no project stay their own" "$(cd "$HOME/lone-notes" && w path)" "-lone-notes/20"
+
 # The whole way in a real tmux, with a stand-in for Claude: cut off, wait for the reset, /clear, continue.
 if command -v tmux >/dev/null; then
   mkdir "$HOME/bin"; cp "$(command -v bash)" "$HOME/bin/claude"
